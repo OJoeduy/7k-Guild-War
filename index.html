@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>โปรแกรมจัดทีม Seven Knights V3 (Edit Name & Paste)</title>
+    <style>
+        /* --- CSS Styles --- */
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+
+        h1 { text-align: center; margin-bottom: 20px; }
+        h2 { border-bottom: 2px solid #ddd; padding-bottom: 10px; margin-top: 30px;}
+
+        /* --- โซนควบคุมป้อม --- */
+        .controls {
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        .btn {
+            padding: 10px 20px;
+            margin: 0 5px;
+            cursor: pointer;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            transition: background-color 0.2s;
+        }
+        .btn:hover { background-color: #0056b3; }
+        .btn.delete { background-color: #dc3545; }
+        .btn.delete:hover { background-color: #c82333; }
+
+        /* --- โซนแสดงผลป้อม (Fort Zone) --- */
+        .fort-zone {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 15px;
+            background-color: #e3e8ee;
+            padding: 20px;
+            border-radius: 10px;
+            border: 2px solid #ccc;
+            min-height: 250px;
+        }
+
+        .fort-column {
+            background-color: #fff;
+            border: 2px dashed #aaa;
+            border-radius: 8px;
+            min-height: 200px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            transition: background-color 0.3s;
+        }
+
+        /* Input สำหรับแก้ไขชื่อป้อม */
+        .fort-header-input {
+            width: 95%; /* เกือบเต็ม */
+            margin: 0 auto;
+            text-align: center;
+            font-weight: bold;
+            font-size: 16px;
+            background-color: #28a745;
+            color: white;
+            padding: 8px;
+            border: 1px solid #218838;
+            border-radius: 4px;
+            outline: none;
+            transition: background-color 0.2s;
+        }
+        .fort-header-input:focus {
+            background-color: #218838; /* เข้มขึ้นตอนพิมพ์ */
+            box-shadow: 0 0 5px rgba(0,0,0,0.2);
+        }
+        .fort-header-input::placeholder { color: #e8f5e9; }
+
+        /* --- โซนอัปโหลดและคลังทีม --- */
+        .upload-info {
+            text-align: center;
+            margin-bottom: 10px;
+            color: #666;
+            font-style: italic;
+        }
+
+        .reserve-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            padding: 30px; /* เพิ่มพื้นที่ให้วางง่ายขึ้น */
+            background-color: #fff;
+            min-height: 200px;
+            border-radius: 10px;
+            border: 3px dashed #bbb; /* เส้นประชัดๆ บอกว่าเป็น Drop Zone */
+            align-content: flex-start;
+            position: relative;
+            transition: background-color 0.3s, border-color 0.3s;
+        }
+
+        /* แสดงข้อความเมื่อคลังว่าง */
+        .reserve-container:empty::after {
+            content: "ลากไฟล์รูปมาวางที่นี่ หรือกด Ctrl+V เพื่อวางรูป";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #aaa;
+            font-size: 18px;
+            pointer-events: none;
+        }
+
+        /* Highlight ตอนลากไฟล์มาจ่อ */
+        .reserve-container.file-drag-hover {
+            background-color: #e3f2fd;
+            border-color: #2196f3;
+        }
+
+        /* --- การ์ดทีม --- */
+        .team-card {
+            width: 100%;
+            max-width: 280px;
+            background-color: #f9f9f9;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            padding: 5px;
+            cursor: grab;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+            position: relative; /* เพื่อวางปุ่มลบ */
+        }
+        
+        .team-card img {
+            width: 100%;
+            height: auto;
+            display: block;
+            border-radius: 3px;
+            pointer-events: none;
+        }
+
+        /* ปุ่มลบการ์ด (X เล็กๆ มุมขวาบน) */
+        .delete-card-btn {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: red;
+            color: white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            text-align: center;
+            line-height: 20px;
+            font-size: 12px;
+            cursor: pointer;
+            display: none; /* ซ่อนก่อน */
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .team-card:hover .delete-card-btn { display: block; } /* โชว์ตอนเอาเมาส์ชี้ */
+
+        .team-card:active { cursor: grabbing; }
+        .team-card:hover { transform: translateY(-3px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
+
+        /* --- Drag & Drop States --- */
+        .dragging { opacity: 0.4; border: 2px dashed #333; }
+        .drag-over { background-color: #d4edda !important; border-color: #28a745 !important; }
+        
+        /* ปุ่ม Upload แบบเดิม (เผื่อคนไม่ถนัดลาก) */
+        .hidden-input { display: none; }
+        .manual-upload-btn {
+            display: block;
+            margin: 0 auto 15px auto;
+            background: none;
+            border: 1px solid #007bff;
+            color: #007bff;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+        }
+        .manual-upload-btn:hover { background: #007bff; color: white; }
+
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <h1><i class="fa-solid fa-chess-rook"></i> จัดทีม Guild War </h1>
+
+    <h2>โซนป้อม (แก้ไขชื่อป้อมได้)</h2>
+    <div class="controls">
+        <button class="btn" onclick="addFort()"><i class="fa-solid fa-plus"></i> เพิ่มป้อม</button>
+        <button class="btn delete" onclick="removeFort()"><i class="fa-solid fa-minus"></i> ลบป้อมขวาสุด</button>
+    </div>
+
+    <div class="fort-zone" id="fort-zone-container">
+        <div class="fort-column"><input type="text" class="fort-header-input" value="ป้อม 1"></div>
+        <div class="fort-column"><input type="text" class="fort-header-input" value="ป้อม 2"></div>
+        <div class="fort-column"><input type="text" class="fort-header-input" value="ป้อม 3"></div>
+    </div>
+
+    <h2>คลังทีม (Reserve Pool)</h2>
+    <div class="upload-info">
+        <i class="fa-solid fa-circle-info"></i> Tip: ลากไฟล์รูปมาวางในกรอบประ หรือกด <b>Ctrl+V</b> เพื่อวางรูปที่ Copy มา
+    </div>
+    
+    <label for="file-input" class="manual-upload-btn">
+        <i class="fa-solid fa-folder-open"></i> เลือกไฟล์จากเครื่อง
+    </label>
+    <input type="file" id="file-input" class="hidden-input" multiple accept="image/*">
+
+    <div class="reserve-container drop-container" id="reserve-pool">
+        </div>
+
+    <script>
+        const fortZone = document.getElementById('fort-zone-container');
+        const reservePool = document.getElementById('reserve-pool');
+        const fileInput = document.getElementById('file-input');
+
+        // =========================================
+        // 1. จัดการป้อม (Forts Management)
+        // =========================================
+        function addFort() {
+            const currentForts = fortZone.querySelectorAll('.fort-column').length;
+            const newFort = document.createElement('div');
+            newFort.classList.add('fort-column', 'drop-container');
+            
+            // ใช้ Input แทน Text ธรรมดา
+            newFort.innerHTML = `<input type="text" class="fort-header-input" value="ป้อม ${currentForts + 1}">`;
+
+            attachDropEventsToContainer(newFort);
+            fortZone.appendChild(newFort);
+        }
+
+        function removeFort() {
+            const lastFort = fortZone.lastElementChild;
+            if (lastFort) fortZone.removeChild(lastFort);
+        }
+
+        // =========================================
+        // 2. ระบบจัดการไฟล์ (Paste & Drag Files)
+        // =========================================
+
+        // ฟังก์ชันกลางสำหรับแปลง File Object -> Team Card
+        function handleFiles(files) {
+            Array.from(files).forEach(file => {
+                if (!file.type.startsWith('image/')) return;
+
+                const reader = new FileReader();
+                reader.onload = (e) => createTeamCard(e.target.result);
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // A. รองรับการเลือกไฟล์จากปุ่ม (Input Change)
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+            fileInput.value = ''; // Reset
+        });
+
+        // B. รองรับ Ctrl+V (Paste)
+        document.addEventListener('paste', (e) => {
+            const items = e.clipboardData.items;
+            const files = [];
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].type.indexOf('image') !== -1) {
+                    files.push(items[i].getAsFile());
+                }
+            }
+            if (files.length > 0) {
+                handleFiles(files);
+            }
+        });
+
+        // C. รองรับการลากไฟล์มาวาง (File Drag & Drop)
+        reservePool.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            // เช็คว่าสิ่งที่ลากมาเป็นไฟล์หรือไม่ (ไม่ใช่การย้ายการ์ด)
+            if (e.dataTransfer.types.includes('Files')) {
+                reservePool.classList.add('file-drag-hover');
+            }
+        });
+
+        reservePool.addEventListener('dragleave', () => {
+            reservePool.classList.remove('file-drag-hover');
+        });
+
+        reservePool.addEventListener('drop', (e) => {
+            reservePool.classList.remove('file-drag-hover');
+            // ถ้าเป็นการลากไฟล์
+            if (e.dataTransfer.files.length > 0) {
+                e.preventDefault();
+                handleFiles(e.dataTransfer.files);
+            }
+            // ถ้าเป็นการลากการ์ด จะไปเข้าฟังก์ชัน attachDropEventsToContainer แทน
+        });
+
+
+        // =========================================
+        // 3. สร้างการ์ดและการลบการ์ด
+        // =========================================
+        function createTeamCard(imgUrl) {
+            const card = document.createElement('div');
+            card.classList.add('team-card');
+            card.setAttribute('draggable', 'true');
+            
+            // รูปภาพ
+            const img = document.createElement('img');
+            img.src = imgUrl;
+            
+            // ปุ่มลบ
+            const delBtn = document.createElement('div');
+            delBtn.classList.add('delete-card-btn');
+            delBtn.innerHTML = 'x';
+            delBtn.onclick = () => card.remove();
+
+            card.appendChild(img);
+            card.appendChild(delBtn);
+
+            attachDragEventsToCard(card);
+            reservePool.appendChild(card);
+        }
+
+        // =========================================
+        // 4. ระบบจัดวาง Drag & Drop (Logic เดิม)
+        // =========================================
+        function attachDragEventsToCard(card) {
+            card.addEventListener('dragstart', () => card.classList.add('dragging'));
+            card.addEventListener('dragend', () => card.classList.remove('dragging'));
+        }
+
+        function attachDropEventsToContainer(container) {
+            container.addEventListener('dragover', e => {
+                // ถ้าลากไฟล์อยู่ ไม่ต้องทำ Logic จัดเรียง
+                if (e.dataTransfer.types.includes('Files')) return;
+
+                e.preventDefault();
+                container.classList.add('drag-over');
+                
+                const afterElement = getDragAfterElement(container, e.clientY);
+                const draggable = document.querySelector('.dragging');
+                if (draggable) {
+                     if (afterElement == null) {
+                        container.appendChild(draggable);
+                    } else {
+                        container.insertBefore(draggable, afterElement);
+                    }
+                }
+            });
+
+            container.addEventListener('dragleave', () => container.classList.remove('drag-over'));
+            container.addEventListener('drop', () => container.classList.remove('drag-over'));
+        }
+
+        function getDragAfterElement(container, y) {
+            const draggableElements = [...container.querySelectorAll('.team-card:not(.dragging)')];
+            return draggableElements.reduce((closest, child) => {
+                const box = child.getBoundingClientRect();
+                const offset = y - box.top - box.height / 2;
+                if (offset < 0 && offset > closest.offset) {
+                    return { offset: offset, element: child };
+                } else {
+                    return closest;
+                }
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        }
+
+        // Initialize
+        document.querySelectorAll('.drop-container, .fort-column').forEach(container => {
+            attachDropEventsToContainer(container);
+        });
+
+    </script>
+</body>
+</html>
